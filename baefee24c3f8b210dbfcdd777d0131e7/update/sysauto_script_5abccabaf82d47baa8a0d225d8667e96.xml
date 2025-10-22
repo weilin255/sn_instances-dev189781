@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sysauto_script">
+    <sysauto_script action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <advanced>false</advanced>
+        <business_calendar/>
+        <condition/>
+        <conditional>false</conditional>
+        <entered_run_end/>
+        <entered_run_start/>
+        <entered_time/>
+        <max_drift/>
+        <name>Metadata Dependency Analyzer</name>
+        <offset/>
+        <offset_type/>
+        <repeat_every/>
+        <run_as/>
+        <run_as_tz/>
+        <run_dayofmonth/>
+        <run_dayofweek/>
+        <run_daysofweek/>
+        <run_end/>
+        <run_month/>
+        <run_period/>
+        <run_start/>
+        <run_time>2025-10-22 04:42:01</run_time>
+        <run_type>daily</run_type>
+        <run_weekinmonth/>
+        <script><![CDATA[
+// Metadata dependency analysis script
+(function() {
+    gs.info('Starting metadata dependency analysis...');
+    
+    try {
+        // Clear existing dependencies
+        var gr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        gr.deleteMultiple();
+        gs.info('Cleared existing dependency records');
+        
+        // Analyze table dependencies
+        analyzeTableDependencies();
+        
+        // Analyze business rule dependencies
+        analyzeBusinessRuleDependencies();
+        
+        // Analyze ACL dependencies
+        analyzeACLDependencies();
+        
+        gs.info('Metadata dependency analysis completed successfully');
+    } catch (error) {
+        gs.error('Error during metadata dependency analysis: ' + error.message);
+    }
+    
+    function analyzeTableDependencies() {
+        gs.info('Analyzing table dependencies...');
+        
+        // Find tables that extend other tables
+        var tableGr = new GlideRecord('sys_db_object');
+        tableGr.addQuery('super_class', '!=', '');
+        tableGr.addQuery('super_class', '!=', 'NULL');
+        tableGr.query();
+        
+        while (tableGr.next()) {
+            var parentTableGr = new GlideRecord('sys_db_object');
+            if (parentTableGr.get('name', tableGr.getValue('super_class'))) {
+                createDependency(
+                    'sys_db_object',
+                    tableGr.getValue('name'),
+                    tableGr.getUniqueValue(),
+                    'sys_db_object',
+                    parentTableGr.getValue('name'),
+                    parentTableGr.getUniqueValue(),
+                    'extends_table',
+                    100,
+                    'Table ' + tableGr.getValue('name') + ' extends ' + parentTableGr.getValue('name')
+                );
+            }
+        }
+        
+        // Find reference fields
+        var fieldGr = new GlideRecord('sys_dictionary');
+        fieldGr.addQuery('reference', '!=', '');
+        fieldGr.addQuery('reference', '!=', 'NULL');
+        fieldGr.query();
+        
+        while (fieldGr.next()) {
+            var sourceTableGr = new GlideRecord('sys_db_object');
+            var targetTableGr = new GlideRecord('sys_db_object');
+            
+            if (sourceTableGr.get('name', fieldGr.getValue('name')) && 
+                targetTableGr.get('name', fieldGr.getValue('reference'))) {
+                
+                createDependency(
+                    'sys_db_object',
+                    sourceTableGr.getValue('name'),
+                    sourceTableGr.getUniqueValue(),
+                    'sys_db_object',
+                    targetTableGr.getValue('name'),
+                    targetTableGr.getUniqueValue(),
+                    'table_reference',
+                    95,
+                    'Field ' + fieldGr.getValue('element') + ' references ' + fieldGr.getValue('reference')
+                );
+            }
+        }
+    }
+    
+    function analyzeBusinessRuleDependencies() {
+        gs.info('Analyzing business rule dependencies...');
+        
+        var brGr = new GlideRecord('sys_script');
+        brGr.addQuery('collection', '!=', '');
+        brGr.query();
+        
+        while (brGr.next()) {
+            var tableName = brGr.getValue('collection');
+            var tableGr = new GlideRecord('sys_db_object');
+            
+            if (tableGr.get('name', tableName)) {
+                createDependency(
+                    'sys_script',
+                    brGr.getValue('name'),
+                    brGr.getUniqueValue(),
+                    'sys_db_object',
+                    tableGr.getValue('name'),
+                    tableGr.getUniqueValue(),
+                    'table_reference',
+                    100,
+                    'Business rule operates on table ' + tableName
+                );
+            }
+        }
+    }
+    
+    function analyzeACLDependencies() {
+        gs.info('Analyzing ACL dependencies...');
+        
+        var aclGr = new GlideRecord('sys_security_acl');
+        aclGr.query();
+        
+        while (aclGr.next()) {
+            var objectType = aclGr.getValue('object_type');
+            var name = aclGr.getValue('name');
+            
+            // Link ACLs to tables
+            if (objectType === 'sys_db_object' && name) {
+                var tableGr = new GlideRecord('sys_db_object');
+                if (tableGr.get('name', name)) {
+                    createDependency(
+                        'sys_security_acl',
+                        aclGr.getValue('name') || 'ACL',
+                        aclGr.getUniqueValue(),
+                        'sys_db_object',
+                        tableGr.getValue('name'),
+                        tableGr.getUniqueValue(),
+                        'acl_protection',
+                        100,
+                        'ACL protects table ' + name
+                    );
+                }
+            }
+        }
+    }
+    
+    function createDependency(sourceType, sourceName, sourceSysId, targetType, targetName, targetSysId, dependencyType, confidence, details) {
+        var depGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        depGr.initialize();
+        depGr.setValue('source_type', sourceType);
+        depGr.setValue('source_name', sourceName);
+        depGr.setValue('source_sys_id', sourceSysId);
+        depGr.setValue('target_type', targetType);
+        depGr.setValue('target_name', targetName);
+        depGr.setValue('target_sys_id', targetSysId);
+        depGr.setValue('dependency_type', dependencyType);
+        depGr.setValue('confidence_score', confidence);
+        depGr.setValue('details', details);
+        depGr.insert();
+    }
+})();
+        ]]></script>
+        <sys_class_name>sysauto_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:42:01</sys_created_on>
+        <sys_id>5abccabaf82d47baa8a0d225d8667e96</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Metadata Dependency Analyzer</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sysauto_script_5abccabaf82d47baa8a0d225d8667e96</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:42:01</sys_updated_on>
+        <time_zone/>
+        <upgrade_safe>false</upgrade_safe>
+    </sysauto_script>
+</record_update>

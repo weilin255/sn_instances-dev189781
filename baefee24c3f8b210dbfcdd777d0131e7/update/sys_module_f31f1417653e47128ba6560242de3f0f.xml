@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_module">
+    <sys_module action="INSERT_OR_UPDATE">
+        <content><![CDATA[{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "serialNumber": "urn:uuid:9acf8e72-95b4-4e98-ade3-250f724e5d56",
+  "metadata": {
+    "timestamp": "2025-10-22T02:08:52.803Z",
+    "tools": {
+      "components": [
+        {
+          "type": "library",
+          "name": "sdk-build-plugins",
+          "group": "@servicenow",
+          "version": "4.0.2",
+          "author": "ServiceNow"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "x-821098-instancebuq-3",
+      "version": "1.0.0",
+      "bom-ref": "pkg:servicenow/x-821098-instancebuq-3@1.0.0?sys_scope_id=baefee24c3f8b210dbfcdd777d0131e7",
+      "description": "[BUILD AGENT GENERATED]:  An application to analyze and report on ServiceNow instance metadata, providing insights into tables, applications, customizations, and system health through sys_metadata records analysis",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNLICENSED"
+          }
+        }
+      ],
+      "purl": "pkg:servicenow/x-821098-instancebuq-3@1.0.0?sys_scope_id=baefee24c3f8b210dbfcdd777d0131e7"
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "pkg:servicenow/x-821098-instancebuq-3@1.0.0?sys_scope_id=baefee24c3f8b210dbfcdd777d0131e7"
+    }
+  ]
+}]]></content>
+        <external_source>false</external_source>
+        <path>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/bom.json</path>
+        <sys_class_name>sys_module</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:41:59</sys_created_on>
+        <sys_id>f31f1417653e47128ba6560242de3f0f</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/bom.json</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_module_f31f1417653e47128ba6560242de3f0f</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:41:59</sys_updated_on>
+    </sys_module>
+</record_update>

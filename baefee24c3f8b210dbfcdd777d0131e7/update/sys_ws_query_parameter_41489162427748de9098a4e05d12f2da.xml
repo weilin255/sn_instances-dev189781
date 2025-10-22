@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_query_parameter">
+    <sys_ws_query_parameter action="INSERT_OR_UPDATE">
+        <example_value/>
+        <name>limit</name>
+        <required>false</required>
+        <short_description/>
+        <sys_class_name>sys_ws_query_parameter</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:42:01</sys_created_on>
+        <sys_id>41489162427748de9098a4e05d12f2da</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>limit</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_ws_query_parameter_41489162427748de9098a4e05d12f2da</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:42:01</sys_updated_on>
+        <web_service_definition display_value="Metadata Dependency API">9b82131fc8da4bac9f6cf00330c00a9c</web_service_definition>
+    </sys_ws_query_parameter>
+</record_update>

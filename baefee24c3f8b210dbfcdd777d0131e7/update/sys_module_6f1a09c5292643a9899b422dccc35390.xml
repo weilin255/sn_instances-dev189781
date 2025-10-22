@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_module">
+    <sys_module action="INSERT_OR_UPDATE">
+        <content><![CDATA[import { GlideRecord } from '@servicenow/glide'
+import { RESTAPIRequest, RESTAPIResponse } from '@servicenow/glide/sn_ws_int'
+
+export function getDependencyGraph(request, response) {
+    const params = request.queryParams
+    const filter = params.filter || ''
+    const limit = parseInt(params.limit) || 1000
+    
+    try {
+        const gr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        gr.addActiveQuery()
+        
+        if (filter) {
+            const filterQuery = gr.addQuery('source_type', filter)
+            filterQuery.addOrCondition('target_type', filter)
+        }
+        
+        gr.orderByDesc('confidence_score')
+        gr.setLimit(limit)
+        gr.query()
+        
+        const nodes = new Map()
+        const edges = []
+        
+        while (gr.next()) {
+            const sourceId = gr.getValue('source_sys_id')
+            const targetId = gr.getValue('target_sys_id')
+            
+            // Add nodes
+            if (!nodes.has(sourceId)) {
+                nodes.set(sourceId, {
+                    id: sourceId,
+                    name: gr.getValue('source_name'),
+                    type: gr.getValue('source_type'),
+                    label: gr.getValue('source_name')
+                })
+            }
+            
+            if (!nodes.has(targetId)) {
+                nodes.set(targetId, {
+                    id: targetId,
+                    name: gr.getValue('target_name'),
+                    type: gr.getValue('target_type'),
+                    label: gr.getValue('target_name')
+                })
+            }
+            
+            // Add edge
+            edges.push({
+                source: sourceId,
+                target: targetId,
+                type: gr.getValue('dependency_type'),
+                confidence: parseInt(gr.getValue('confidence_score')),
+                details: gr.getValue('details')
+            })
+        }
+        
+        const result = {
+            nodes: Array.from(nodes.values()),
+            edges: edges,
+            stats: {
+                totalNodes: nodes.size,
+                totalEdges: edges.length
+            }
+        }
+        
+        response.setStatus(200)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify(result))
+        
+    } catch (error) {
+        response.setStatus(500)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify({
+            error: 'Failed to retrieve dependency graph',
+            message: error.message
+        }))
+    }
+}
+
+export function getDependencyStats(request, response) {
+    try {
+        const stats = {}
+        
+        // Get counts by dependency type
+        const typeGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        typeGr.addActiveQuery()
+        typeGr.addAggregate('COUNT')
+        typeGr.groupBy('dependency_type')
+        typeGr.query()
+        
+        stats.byDependencyType = {}
+        while (typeGr.next()) {
+            const depType = typeGr.getValue('dependency_type')
+            const count = parseInt(typeGr.getAggregate('COUNT'))
+            stats.byDependencyType[depType] = count
+        }
+        
+        // Get counts by source type
+        const sourceGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        sourceGr.addActiveQuery()
+        sourceGr.addAggregate('COUNT')
+        sourceGr.groupBy('source_type')
+        sourceGr.query()
+        
+        stats.bySourceType = {}
+        while (sourceGr.next()) {
+            const sourceType = sourceGr.getValue('source_type')
+            const count = parseInt(sourceGr.getAggregate('COUNT'))
+            stats.bySourceType[sourceType] = count
+        }
+        
+        // Get counts by target type
+        const targetGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        targetGr.addActiveQuery()
+        targetGr.addAggregate('COUNT')
+        targetGr.groupBy('target_type')
+        targetGr.query()
+        
+        stats.byTargetType = {}
+        while (targetGr.next()) {
+            const targetType = targetGr.getValue('target_type')
+            const count = parseInt(targetGr.getAggregate('COUNT'))
+            stats.byTargetType[targetType] = count
+        }
+        
+        // Get total count
+        const totalGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        totalGr.addActiveQuery()
+        totalGr.query()
+        stats.totalDependencies = totalGr.getRowCount()
+        
+        // Get confidence distribution
+        stats.confidenceDistribution = {
+            high: 0,    // 90-100
+            medium: 0,  // 70-89
+            low: 0      // 0-69
+        }
+        
+        const confGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+        confGr.addActiveQuery()
+        confGr.query()
+        
+        while (confGr.next()) {
+            const confidence = parseInt(confGr.getValue('confidence_score'))
+            if (confidence >= 90) {
+                stats.confidenceDistribution.high++
+            } else if (confidence >= 70) {
+                stats.confidenceDistribution.medium++
+            } else {
+                stats.confidenceDistribution.low++
+            }
+        }
+        
+        response.setStatus(200)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify(stats))
+        
+    } catch (error) {
+        response.setStatus(500)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify({
+            error: 'Failed to retrieve dependency statistics',
+            message: error.message
+        }))
+    }
+}
+
+export function getComponentDependencies(request, response) {
+    const sysId = request.pathParams.sys_id
+    const direction = request.queryParams.direction || 'both'
+    
+    try {
+        const result = {
+            component: null,
+            incoming: [],
+            outgoing: []
+        }
+        
+        // Get component details from various tables
+        const component = getComponentDetails(sysId)
+        if (!component) {
+            response.setStatus(404)
+            response.setHeader('Content-Type', 'application/json')
+            response.getStreamWriter().writeString(JSON.stringify({
+                error: 'Component not found'
+            }))
+            return
+        }
+        
+        result.component = component
+        
+        // Get incoming dependencies (where this component is the target)
+        if (direction === 'incoming' || direction === 'both') {
+            const incomingGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+            incomingGr.addQuery('target_sys_id', sysId)
+            incomingGr.addActiveQuery()
+            incomingGr.orderByDesc('confidence_score')
+            incomingGr.query()
+            
+            while (incomingGr.next()) {
+                result.incoming.push({
+                    source: {
+                        sys_id: incomingGr.getValue('source_sys_id'),
+                        name: incomingGr.getValue('source_name'),
+                        type: incomingGr.getValue('source_type')
+                    },
+                    dependency_type: incomingGr.getValue('dependency_type'),
+                    confidence: parseInt(incomingGr.getValue('confidence_score')),
+                    details: incomingGr.getValue('details')
+                })
+            }
+        }
+        
+        // Get outgoing dependencies (where this component is the source)
+        if (direction === 'outgoing' || direction === 'both') {
+            const outgoingGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+            outgoingGr.addQuery('source_sys_id', sysId)
+            outgoingGr.addActiveQuery()
+            outgoingGr.orderByDesc('confidence_score')
+            outgoingGr.query()
+            
+            while (outgoingGr.next()) {
+                result.outgoing.push({
+                    target: {
+                        sys_id: outgoingGr.getValue('target_sys_id'),
+                        name: outgoingGr.getValue('target_name'),
+                        type: outgoingGr.getValue('target_type')
+                    },
+                    dependency_type: outgoingGr.getValue('dependency_type'),
+                    confidence: parseInt(outgoingGr.getValue('confidence_score')),
+                    details: outgoingGr.getValue('details')
+                })
+            }
+        }
+        
+        result.stats = {
+            incomingCount: result.incoming.length,
+            outgoingCount: result.outgoing.length
+        }
+        
+        response.setStatus(200)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify(result))
+        
+    } catch (error) {
+        response.setStatus(500)
+        response.setHeader('Content-Type', 'application/json')
+        response.getStreamWriter().writeString(JSON.stringify({
+            error: 'Failed to retrieve component dependencies',
+            message: error.message
+        }))
+    }
+}
+
+function getComponentDetails(sysId) {
+    // Try different tables to find the component
+    const tables = [
+        'sys_db_object',
+        'sys_script',
+        'sys_ui_page',
+        'sys_ws_definition',
+        'sys_script_include',
+        'sys_security_acl',
+        'sys_ui_action',
+        'sys_user_role',
+        'sys_dictionary'
+    ]
+    
+    for (let i = 0; i < tables.length; i++) {
+        const tableName = tables[i]
+        const gr = new GlideRecord(tableName)
+        if (gr.get(sysId)) {
+            return {
+                sys_id: sysId,
+                name: gr.getValue('name') || gr.getValue('label') || gr.getValue('element') || 'Unknown',
+                type: tableName,
+                details: {
+                    active: gr.getValue('active'),
+                    sys_created_on: gr.getValue('sys_created_on'),
+                    sys_updated_on: gr.getValue('sys_updated_on')
+                }
+            }
+        }
+    }
+    
+    return null
+}]]></content>
+        <external_source>false</external_source>
+        <path>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/src/server/dependency-api.js</path>
+        <sys_class_name>sys_module</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:41:59</sys_created_on>
+        <sys_id>6f1a09c5292643a9899b422dccc35390</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/src/server/dependency-api.js</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_module_6f1a09c5292643a9899b422dccc35390</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:41:59</sys_updated_on>
+    </sys_module>
+</record_update>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element db_object_id="31661fecc33cf210dbfcdd777d013199" label="Metadata Dependency" max_length="40" name="x_821098_instanceb_metadata_dependency" type="collection">
+        <element default="100" label="Confidence Score" max_length="40" name="confidence_score" type="integer"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Source Type" mandatory="true" max_length="100" name="source_type" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Script Include" sequence="4" value="sys_script_include"/>
+                <element inactive_on_update="false" label="Field" sequence="8" value="sys_dictionary"/>
+                <element inactive_on_update="false" label="Table" sequence="0" value="sys_db_object"/>
+                <element inactive_on_update="false" label="ACL" sequence="5" value="sys_security_acl"/>
+                <element inactive_on_update="false" label="Business Rule" sequence="1" value="sys_script"/>
+                <element inactive_on_update="false" label="UI Action" sequence="6" value="sys_ui_action"/>
+                <element inactive_on_update="false" label="UI Page" sequence="2" value="sys_ui_page"/>
+                <element inactive_on_update="false" label="Role" sequence="7" value="sys_user_role"/>
+                <element inactive_on_update="false" label="REST API" sequence="3" value="sys_ws_definition"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Dependency Type" mandatory="true" max_length="100" name="dependency_type" type="string">
+            <choice>
+                <element inactive_on_update="false" label="API Dependency" sequence="5" value="api_dependency"/>
+                <element inactive_on_update="false" label="Field Reference" sequence="1" value="field_reference"/>
+                <element inactive_on_update="false" label="UI Reference" sequence="6" value="ui_reference"/>
+                <element inactive_on_update="false" label="Script Reference" sequence="2" value="script_reference"/>
+                <element inactive_on_update="false" label="Extends Table" sequence="7" value="extends_table"/>
+                <element inactive_on_update="false" label="Role Requirement" sequence="3" value="role_requirement"/>
+                <element inactive_on_update="false" label="Table Reference" sequence="0" value="table_reference"/>
+                <element inactive_on_update="false" label="ACL Protection" sequence="4" value="acl_protection"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" display="true" label="Source Name" mandatory="true" max_length="200" name="source_name" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Target Sys ID" mandatory="true" max_length="32" name="target_sys_id" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Source Sys ID" mandatory="true" max_length="32" name="source_sys_id" type="string"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Target Type" mandatory="true" max_length="100" name="target_type" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Role" sequence="7" value="sys_user_role"/>
+                <element inactive_on_update="false" label="REST API" sequence="3" value="sys_ws_definition"/>
+                <element inactive_on_update="false" label="Field" sequence="8" value="sys_dictionary"/>
+                <element inactive_on_update="false" label="Table" sequence="0" value="sys_db_object"/>
+                <element inactive_on_update="false" label="Script Include" sequence="4" value="sys_script_include"/>
+                <element inactive_on_update="false" label="Business Rule" sequence="1" value="sys_script"/>
+                <element inactive_on_update="false" label="ACL" sequence="5" value="sys_security_acl"/>
+                <element inactive_on_update="false" label="UI Page" sequence="2" value="sys_ui_page"/>
+                <element inactive_on_update="false" label="UI Action" sequence="6" value="sys_ui_action"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Target Name" mandatory="true" max_length="200" name="target_name" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Details" max_length="1000" name="details" type="string"/>
+        <element default="true" label="Active" max_length="40" name="active" type="boolean"/>
+    </element>
+</database>

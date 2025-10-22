@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <http_method>GET</http_method>
+        <name>Dependency Statistics</name>
+        <operation_script><![CDATA[
+(function(request, response) {
+    try {
+        var stats = {};
+        
+        // Get total count
+        var totalGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        totalGr.addActiveQuery();
+        totalGr.query();
+        stats.totalDependencies = totalGr.getRowCount();
+        
+        // Get counts by dependency type
+        var typeGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        typeGr.addActiveQuery();
+        typeGr.addAggregate('COUNT');
+        typeGr.groupBy('dependency_type');
+        typeGr.query();
+        
+        stats.byDependencyType = {};
+        while (typeGr.next()) {
+            var depType = typeGr.getValue('dependency_type');
+            var count = parseInt(typeGr.getAggregate('COUNT'));
+            stats.byDependencyType[depType] = count;
+        }
+        
+        // Get counts by source type
+        var sourceGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        sourceGr.addActiveQuery();
+        sourceGr.addAggregate('COUNT');
+        sourceGr.groupBy('source_type');
+        sourceGr.query();
+        
+        stats.bySourceType = {};
+        while (sourceGr.next()) {
+            var sourceType = sourceGr.getValue('source_type');
+            var count = parseInt(sourceGr.getAggregate('COUNT'));
+            stats.bySourceType[sourceType] = count;
+        }
+        
+        // Get counts by target type
+        var targetGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        targetGr.addActiveQuery();
+        targetGr.addAggregate('COUNT');
+        targetGr.groupBy('target_type');
+        targetGr.query();
+        
+        stats.byTargetType = {};
+        while (targetGr.next()) {
+            var targetType = targetGr.getValue('target_type');
+            var count = parseInt(targetGr.getAggregate('COUNT'));
+            stats.byTargetType[targetType] = count;
+        }
+        
+        // Get confidence distribution
+        stats.confidenceDistribution = {
+            high: 0,    // 90-100
+            medium: 0,  // 70-89
+            low: 0      // 0-69
+        };
+        
+        var confGr = new GlideRecord('x_821098_instanceb_metadata_dependency');
+        confGr.addActiveQuery();
+        confGr.query();
+        
+        while (confGr.next()) {
+            var confidence = parseInt(confGr.getValue('confidence_score'));
+            if (confidence >= 90) {
+                stats.confidenceDistribution.high++;
+            } else if (confidence >= 70) {
+                stats.confidenceDistribution.medium++;
+            } else {
+                stats.confidenceDistribution.low++;
+            }
+        }
+        
+        response.setStatus(200);
+        response.setHeader('Content-Type', 'application/json');
+        response.getStreamWriter().writeString(JSON.stringify(stats));
+        
+    } catch (error) {
+        response.setStatus(500);
+        response.setHeader('Content-Type', 'application/json');
+        response.getStreamWriter().writeString(JSON.stringify({
+            error: 'Failed to retrieve dependency statistics',
+            message: error.message
+        }));
+    }
+})
+            ]]></operation_script>
+        <operation_uri>/api/x_821098_instanceb/dependency_analysis/stats</operation_uri>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/stats</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description>Get dependency statistics and metrics</short_description>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:42:01</sys_created_on>
+        <sys_id>7ae4a3c9cc59464d943ac0145fec315d</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Dependency Statistics</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_ws_operation_7ae4a3c9cc59464d943ac0145fec315d</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:42:01</sys_updated_on>
+        <web_service_definition display_value="Metadata Dependency API">9b82131fc8da4bac9f6cf00330c00a9c</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>

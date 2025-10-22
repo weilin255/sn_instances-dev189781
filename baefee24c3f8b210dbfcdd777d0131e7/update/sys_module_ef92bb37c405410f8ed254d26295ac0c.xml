@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_module">
+    <sys_module action="INSERT_OR_UPDATE">
+        <content><![CDATA[import { gs, GlideRecord } from '@servicenow/glide'
+
+export function analyzeMetadataDependencies() {
+    gs.info('Starting metadata dependency analysis...')
+    
+    try {
+        // Clear existing dependencies
+        clearExistingDependencies()
+        
+        // Analyze different types of dependencies
+        analyzeTableDependencies()
+        analyzeBusinessRuleDependencies()
+        analyzeACLDependencies()
+        analyzeScriptIncludeDependencies()
+        analyzeUIPageDependencies()
+        analyzeRoleDependencies()
+        
+        gs.info('Metadata dependency analysis completed successfully')
+    } catch (error) {
+        gs.error('Error during metadata dependency analysis: ' + error.message)
+    }
+}
+
+function clearExistingDependencies() {
+    const gr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+    gr.deleteMultiple()
+    gs.info('Cleared existing dependency records')
+}
+
+function analyzeTableDependencies() {
+    gs.info('Analyzing table dependencies...')
+    
+    // Find tables that extend other tables
+    const tableGr = new GlideRecord('sys_db_object')
+    tableGr.addQuery('super_class', '!=', '')
+    tableGr.addQuery('super_class', '!=', 'NULL')
+    tableGr.query()
+    
+    while (tableGr.next()) {
+        const parentTableGr = new GlideRecord('sys_db_object')
+        if (parentTableGr.get('name', tableGr.getValue('super_class'))) {
+            createDependency(
+                'sys_db_object',
+                tableGr.getValue('name'),
+                tableGr.getUniqueValue(),
+                'sys_db_object',
+                parentTableGr.getValue('name'),
+                parentTableGr.getUniqueValue(),
+                'extends_table',
+                100,
+                'Table ' + tableGr.getValue('name') + ' extends ' + parentTableGr.getValue('name')
+            )
+        }
+    }
+    
+    // Find reference fields
+    const fieldGr = new GlideRecord('sys_dictionary')
+    fieldGr.addQuery('reference', '!=', '')
+    fieldGr.addQuery('reference', '!=', 'NULL')
+    fieldGr.query()
+    
+    while (fieldGr.next()) {
+        const sourceTableGr = new GlideRecord('sys_db_object')
+        const targetTableGr = new GlideRecord('sys_db_object')
+        
+        if (sourceTableGr.get('name', fieldGr.getValue('name')) && 
+            targetTableGr.get('name', fieldGr.getValue('reference'))) {
+            
+            createDependency(
+                'sys_db_object',
+                sourceTableGr.getValue('name'),
+                sourceTableGr.getUniqueValue(),
+                'sys_db_object',
+                targetTableGr.getValue('name'),
+                targetTableGr.getUniqueValue(),
+                'table_reference',
+                95,
+                'Field ' + fieldGr.getValue('element') + ' references ' + fieldGr.getValue('reference')
+            )
+        }
+    }
+}
+
+function analyzeBusinessRuleDependencies() {
+    gs.info('Analyzing business rule dependencies...')
+    
+    const brGr = new GlideRecord('sys_script')
+    brGr.addQuery('collection', '!=', '')
+    brGr.query()
+    
+    while (brGr.next()) {
+        const tableName = brGr.getValue('collection')
+        const tableGr = new GlideRecord('sys_db_object')
+        
+        if (tableGr.get('name', tableName)) {
+            createDependency(
+                'sys_script',
+                brGr.getValue('name'),
+                brGr.getUniqueValue(),
+                'sys_db_object',
+                tableGr.getValue('name'),
+                tableGr.getUniqueValue(),
+                'table_reference',
+                100,
+                'Business rule operates on table ' + tableName
+            )
+        }
+        
+        // Analyze script content for table references
+        analyzeScriptContent(brGr, 'sys_script')
+    }
+}
+
+function analyzeACLDependencies() {
+    gs.info('Analyzing ACL dependencies...')
+    
+    const aclGr = new GlideRecord('sys_security_acl')
+    aclGr.query()
+    
+    while (aclGr.next()) {
+        const objectType = aclGr.getValue('object_type')
+        const name = aclGr.getValue('name')
+        
+        // Link ACLs to tables
+        if (objectType === 'sys_db_object' && name) {
+            const tableGr = new GlideRecord('sys_db_object')
+            if (tableGr.get('name', name)) {
+                createDependency(
+                    'sys_security_acl',
+                    aclGr.getValue('name') || 'ACL',
+                    aclGr.getUniqueValue(),
+                    'sys_db_object',
+                    tableGr.getValue('name'),
+                    tableGr.getUniqueValue(),
+                    'acl_protection',
+                    100,
+                    'ACL protects table ' + name
+                )
+            }
+        }
+        
+        // Check for role requirements
+        const roles = aclGr.getValue('roles')
+        if (roles) {
+            const roleArray = roles.split(',')
+            for (let i = 0; i < roleArray.length; i++) {
+                const roleName = roleArray[i].trim()
+                const roleGr = new GlideRecord('sys_user_role')
+                if (roleGr.get('name', roleName)) {
+                    createDependency(
+                        'sys_security_acl',
+                        aclGr.getValue('name') || 'ACL',
+                        aclGr.getUniqueValue(),
+                        'sys_user_role',
+                        roleGr.getValue('name'),
+                        roleGr.getUniqueValue(),
+                        'role_requirement',
+                        100,
+                        'ACL requires role ' + roleName
+                    )
+                }
+            }
+        }
+    }
+}
+
+function analyzeScriptIncludeDependencies() {
+    gs.info('Analyzing script include dependencies...')
+    
+    const siGr = new GlideRecord('sys_script_include')
+    siGr.query()
+    
+    while (siGr.next()) {
+        analyzeScriptContent(siGr, 'sys_script_include')
+    }
+}
+
+function analyzeUIPageDependencies() {
+    gs.info('Analyzing UI page dependencies...')
+    
+    const pageGr = new GlideRecord('sys_ui_page')
+    pageGr.query()
+    
+    while (pageGr.next()) {
+        // Analyze HTML and client script content
+        const html = pageGr.getValue('html')
+        const clientScript = pageGr.getValue('client_script')
+        const processingScript = pageGr.getValue('processing_script')
+        
+        analyzeContentForTableReferences(pageGr, 'sys_ui_page', html)
+        analyzeContentForTableReferences(pageGr, 'sys_ui_page', clientScript)
+        analyzeContentForTableReferences(pageGr, 'sys_ui_page', processingScript)
+    }
+}
+
+function analyzeRoleDependencies() {
+    gs.info('Analyzing role dependencies...')
+    
+    // This could be expanded to analyze role inheritance and assignments
+    const roleGr = new GlideRecord('sys_user_role')
+    roleGr.addQuery('contains_roles', '!=', '')
+    roleGr.query()
+    
+    while (roleGr.next()) {
+        const containedRoles = roleGr.getValue('contains_roles')
+        if (containedRoles) {
+            const containedRoleArray = containedRoles.split(',')
+            for (let i = 0; i < containedRoleArray.length; i++) {
+                const containedRoleSysId = containedRoleArray[i].trim()
+                const containedRoleGr = new GlideRecord('sys_user_role')
+                if (containedRoleGr.get(containedRoleSysId)) {
+                    createDependency(
+                        'sys_user_role',
+                        roleGr.getValue('name'),
+                        roleGr.getUniqueValue(),
+                        'sys_user_role',
+                        containedRoleGr.getValue('name'),
+                        containedRoleGr.getUniqueValue(),
+                        'role_requirement',
+                        100,
+                        'Role contains ' + containedRoleGr.getValue('name')
+                    )
+                }
+            }
+        }
+    }
+}
+
+function analyzeScriptContent(record, sourceType) {
+    const script = record.getValue('script')
+    analyzeContentForTableReferences(record, sourceType, script)
+}
+
+function analyzeContentForTableReferences(record, sourceType, content) {
+    if (!content) return
+    
+    // Look for common patterns that indicate table references
+    const patterns = [
+        /new\s+GlideRecord\s*\(\s*['"`]([^'"`]+)['"`]\s*\)/gi,
+        /\.addQuery\s*\(\s*['"`]([^'"`]+)['"`]/gi,
+        /\.get\s*\(\s*['"`]([^'"`]+)['"`]/gi,
+        /\/api\/now\/table\/([^\/\s'"]+)/gi,
+        /table:\s*['"`]([^'"`]+)['"`]/gi
+    ]
+    
+    for (let i = 0; i < patterns.length; i++) {
+        let match
+        while ((match = patterns[i].exec(content)) !== null) {
+            const tableName = match[1]
+            if (tableName && isValidTableName(tableName)) {
+                const tableGr = new GlideRecord('sys_db_object')
+                if (tableGr.get('name', tableName)) {
+                    createDependency(
+                        sourceType,
+                        record.getValue('name') || 'Script',
+                        record.getUniqueValue(),
+                        'sys_db_object',
+                        tableGr.getValue('name'),
+                        tableGr.getUniqueValue(),
+                        'script_reference',
+                        80,
+                        'Script references table ' + tableName
+                    )
+                }
+            }
+        }
+    }
+}
+
+function isValidTableName(name) {
+    // Basic validation to avoid false positives
+    return name && 
+           name.length > 2 && 
+           name.length < 80 && 
+           !/^\d/.test(name) && 
+           !/[<>{}()]/.test(name)
+}
+
+function createDependency(sourceType, sourceName, sourceSysId, targetType, targetName, targetSysId, dependencyType, confidence, details) {
+    const depGr = new GlideRecord('x_821098_instanceb_metadata_dependency')
+    depGr.initialize()
+    depGr.setValue('source_type', sourceType)
+    depGr.setValue('source_name', sourceName)
+    depGr.setValue('source_sys_id', sourceSysId)
+    depGr.setValue('target_type', targetType)
+    depGr.setValue('target_name', targetName)
+    depGr.setValue('target_sys_id', targetSysId)
+    depGr.setValue('dependency_type', dependencyType)
+    depGr.setValue('confidence_score', confidence)
+    depGr.setValue('details', details)
+    depGr.insert()
+}]]></content>
+        <external_source>false</external_source>
+        <path>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/src/server/dependency-analyzer.js</path>
+        <sys_class_name>sys_module</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:41:59</sys_created_on>
+        <sys_id>ef92bb37c405410f8ed254d26295ac0c</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_821098_instanceb/x-821098-instancebuq-3/1.0.0/src/server/dependency-analyzer.js</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_module_ef92bb37c405410f8ed254d26295ac0c</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:41:59</sys_updated_on>
+    </sys_module>
+</record_update>

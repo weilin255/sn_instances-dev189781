@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_query_parameter_map">
+    <sys_ws_query_parameter_map action="INSERT_OR_UPDATE">
+        <sys_class_name>sys_ws_query_parameter_map</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-22 04:42:01</sys_created_on>
+        <sys_id>90e4a9403dd14e38a1456616da8fa76d</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>43560abb74da4fc88128c6b4cb97adf8</sys_name>
+        <sys_package display_value="Instancebuq3" source="x_821098_instanceb">baefee24c3f8b210dbfcdd777d0131e7</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Instancebuq3">baefee24c3f8b210dbfcdd777d0131e7</sys_scope>
+        <sys_update_name>sys_ws_query_parameter_map_90e4a9403dd14e38a1456616da8fa76d</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-22 04:42:01</sys_updated_on>
+        <web_service_operation display_value="Component Dependencies">1dfb71e9419e493183319931182a58d8</web_service_operation>
+        <web_service_query_parameter display_value="direction">43560abb74da4fc88128c6b4cb97adf8</web_service_query_parameter>
+    </sys_ws_query_parameter_map>
+</record_update>
